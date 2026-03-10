@@ -9,9 +9,9 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    auth_id = Column(String(255), unique=True, nullable=False, index=True)  # Supabase Auth ID
     email = Column(String(255), unique=True, nullable=False, index=True)
-    hashed_password = Column(String(255), nullable=False)
-    full_name = Column(String(255), nullable=False)
+    full_name = Column(String(255), default="")
     institution = Column(String(255), default="")
     department = Column(String(255), default="")
     role = Column(String(100), default="")

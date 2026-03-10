@@ -1,23 +1,13 @@
+import { createClient } from '@supabase/supabase-js';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Token management
-let accessToken: string | null = localStorage.getItem('access_token');
-let refreshToken: string | null = localStorage.getItem('refresh_token');
+// Initialize Supabase client
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-export function setTokens(access: string, refresh: string) {
-  accessToken = access;
-  refreshToken = refresh;
-  localStorage.setItem('access_token', access);
-  localStorage.setItem('refresh_token', refresh);
-}
-
-export function clearTokens() {
-  accessToken = null;
-  refreshToken = null;
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('refresh_token');
-  localStorage.removeItem('user');
-}
+// ─── Token & User helpers ───────────────────────────────────────────
 
 export function getStoredUser() {
   const user = localStorage.getItem('user');
@@ -28,15 +18,22 @@ export function setStoredUser(user: any) {
   localStorage.setItem('user', JSON.stringify(user));
 }
 
-// Generic fetch wrapper with auth
+export function clearTokens() {
+  localStorage.removeItem('user');
+}
+
+// ─── Generic fetch wrapper with Supabase JWT ────────────────────────
+
 async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
   };
 
-  if (accessToken) {
-    headers['Authorization'] = `Bearer ${accessToken}`;
+  // Get current Supabase session token
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.access_token) {
+    headers['Authorization'] = `Bearer ${session.access_token}`;
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -44,17 +41,11 @@ async function apiFetch(endpoint: string, options: RequestInit = {}) {
     headers,
   });
 
-  if (response.status === 401 && refreshToken) {
-    // Try to refresh token
-    const refreshResponse = await fetch(
-      `${API_BASE_URL}/api/auth/refresh?refresh_token=${refreshToken}`,
-      { method: 'POST' }
-    );
-
-    if (refreshResponse.ok) {
-      const data = await refreshResponse.json();
-      setTokens(data.access_token, data.refresh_token);
-      headers['Authorization'] = `Bearer ${data.access_token}`;
+  if (response.status === 401) {
+    // Try to refresh via Supabase
+    const { data: { session: refreshedSession } } = await supabase.auth.refreshSession();
+    if (refreshedSession?.access_token) {
+      headers['Authorization'] = `Bearer ${refreshedSession.access_token}`;
       return fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
     } else {
       clearTokens();
@@ -66,7 +57,8 @@ async function apiFetch(endpoint: string, options: RequestInit = {}) {
   return response;
 }
 
-// Auth API
+// ─── Auth API (Supabase) ────────────────────────────────────────────
+
 export const authApi = {
   signup: async (data: {
     email: string;
@@ -75,27 +67,52 @@ export const authApi = {
     institution?: string;
     department?: string;
   }) => {
-    const res = await apiFetch('/api/auth/signup', {
-      method: 'POST',
-      body: JSON.stringify(data),
+    const { data: authData, error } = await supabase.auth.signUp({
+      email: data.email,
+      password: data.password,
+      options: {
+        data: {
+          full_name: data.full_name,
+          institution: data.institution || '',
+          department: data.department || '',
+        },
+      },
     });
-    if (!res.ok) throw new Error((await res.json()).detail || 'Signup failed');
-    const result = await res.json();
-    setTokens(result.access_token, result.refresh_token);
-    setStoredUser(result.user);
-    return result;
+    if (error) throw new Error(error.message);
+
+    // Fetch profile from backend (auto-creates on first call)
+    if (authData.session) {
+      try {
+        const profile = await authApi.me();
+        setStoredUser(profile);
+      } catch {
+        // Profile will be created on next /me call
+        setStoredUser({
+          email: data.email,
+          full_name: data.full_name,
+        });
+      }
+    }
+    return authData;
   },
 
   login: async (data: { email: string; password: string }) => {
-    const res = await apiFetch('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(data),
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
+      email: data.email,
+      password: data.password,
     });
-    if (!res.ok) throw new Error((await res.json()).detail || 'Login failed');
-    const result = await res.json();
-    setTokens(result.access_token, result.refresh_token);
-    setStoredUser(result.user);
-    return result;
+    if (error) throw new Error(error.message);
+
+    // Fetch profile from backend
+    if (authData.session) {
+      try {
+        const profile = await authApi.me();
+        setStoredUser(profile);
+      } catch {
+        setStoredUser({ email: data.email });
+      }
+    }
+    return authData;
   },
 
   me: async () => {
@@ -104,13 +121,15 @@ export const authApi = {
     return res.json();
   },
 
-  logout: () => {
+  logout: async () => {
+    await supabase.auth.signOut();
     clearTokens();
     window.location.href = '/login';
   },
 };
 
-// Papers API
+// ─── Papers API ─────────────────────────────────────────────────────
+
 export const papersApi = {
   list: async () => {
     const res = await apiFetch('/api/papers');
@@ -142,7 +161,8 @@ export const papersApi = {
   },
 };
 
-// Gaps API
+// ─── Gaps API ───────────────────────────────────────────────────────
+
 export const gapsApi = {
   list: async () => {
     const res = await apiFetch('/api/gaps');
@@ -160,7 +180,8 @@ export const gapsApi = {
   },
 };
 
-// Proposals API
+// ─── Proposals API ──────────────────────────────────────────────────
+
 export const proposalsApi = {
   list: async () => {
     const res = await apiFetch('/api/proposals');
@@ -192,7 +213,8 @@ export const proposalsApi = {
   },
 };
 
-// Chat API
+// ─── Chat API ───────────────────────────────────────────────────────
+
 export const chatApi = {
   history: async (sessionId: string = 'default') => {
     const res = await apiFetch(`/api/chat/history?session_id=${sessionId}`);
@@ -210,7 +232,8 @@ export const chatApi = {
   },
 };
 
-// Agents API
+// ─── Agents API ─────────────────────────────────────────────────────
+
 export const agentsApi = {
   status: async () => {
     const res = await apiFetch('/api/agents/status');
@@ -225,7 +248,8 @@ export const agentsApi = {
   },
 };
 
-// User API
+// ─── User API ───────────────────────────────────────────────────────
+
 export const userApi = {
   updateProfile: async (data: any) => {
     const res = await apiFetch('/api/users/me', {
@@ -239,7 +263,8 @@ export const userApi = {
   },
 };
 
-// Health check
+// ─── Health check ───────────────────────────────────────────────────
+
 export const healthCheck = async () => {
   const res = await fetch(`${API_BASE_URL}/api/health`);
   return res.json();

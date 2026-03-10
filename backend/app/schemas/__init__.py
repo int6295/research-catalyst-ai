@@ -1,27 +1,9 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
 
 
-# Auth schemas
-class UserSignup(BaseModel):
-    email: EmailStr
-    password: str
-    full_name: str
-    institution: Optional[str] = ""
-    department: Optional[str] = ""
 
-
-class UserLogin(BaseModel):
-    email: EmailStr
-    password: str
-
-
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-    user: dict
 
 
 class UserResponse(BaseModel):
