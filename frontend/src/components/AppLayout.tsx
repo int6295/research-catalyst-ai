@@ -2,7 +2,7 @@ import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LayoutDashboard, BookOpen, TrendingUp, Search, FlaskConical, FileText, ShieldCheck, MessageSquare, Settings, ChevronLeft, ChevronRight, LogOut, Bell, Sun, Moon, Sparkles } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
-import { mockUser } from '@/lib/mock-data';
+import { getStoredUser, authApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 
 const navItems = [
@@ -33,6 +33,9 @@ const AppLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const pageTitle = pageTitles[location.pathname] || 'ResearchForge';
+  const storedUser = getStoredUser();
+  const userName = storedUser?.full_name || 'User';
+  const userRole = storedUser?.role || 'Researcher';
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -105,12 +108,12 @@ const AppLayout = () => {
         <div className="p-3 border-t border-border flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground text-sm font-semibold flex-shrink-0">
-              {mockUser.full_name.split(' ').map(n => n[0]).join('')}
+              {userName.split(' ').map((n: string) => n[0]).join('').slice(0,2).toUpperCase()}
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{mockUser.full_name}</p>
-                <p className="text-xs text-muted-foreground truncate">{mockUser.role}</p>
+                <p className="text-sm font-medium text-foreground truncate">{userName}</p>
+                <p className="text-xs text-muted-foreground truncate">{userRole}</p>
               </div>
             )}
           </div>
@@ -143,7 +146,7 @@ const AppLayout = () => {
             >
               {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
-            <button onClick={() => navigate('/')} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
+            <button onClick={() => authApi.logout()} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
               <LogOut className="w-5 h-5" />
             </button>
           </div>

@@ -1,10 +1,12 @@
 import { motion } from 'framer-motion';
 import { BookOpen, Search, FileText, ShieldCheck, TrendingUp, RotateCw, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, LineChart, Line } from 'recharts';
-import { mockUser, mockAgents, mockAgentLogs, mockTopicDistribution, mockSparklineData } from '@/lib/mock-data';
+import { mockAgents, mockAgentLogs, mockTopicDistribution, mockSparklineData } from '@/lib/mock-data';
 import { Button } from '@/components/ui/button';
+import { getStoredUser } from '@/lib/api';
+import { agentsApi } from '@/lib/api';
 
 const metrics = [
   { label: 'Papers Analyzed', value: 1247, icon: BookOpen, color: '#7C3AED', data: mockSparklineData.papers },
@@ -36,10 +38,26 @@ const AnimatedNumber = ({ value, suffix = '' }: { value: number; suffix?: string
 
 const Dashboard = () => {
   const [showBanner, setShowBanner] = useState(true);
+  const [activityLogs, setActivityLogs] = useState(mockAgentLogs);
+  const [agents, setAgents] = useState(mockAgents);
   const navigate = useNavigate();
-  const firstName = mockUser.full_name.split(' ')[1] || mockUser.full_name.split(' ')[0];
+  const storedUser = getStoredUser();
+  const userName = storedUser?.full_name || 'Researcher';
+  const firstName = userName.split(' ').pop() || userName.split(' ')[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const logs = await agentsApi.logs(8);
+        if (logs && logs.length > 0) setActivityLogs(logs);
+      } catch {
+        // fallback to mock
+      }
+    };
+    loadData();
+  }, []);
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -47,7 +65,7 @@ const Dashboard = () => {
       {showBanner && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="relative bg-gradient-primary rounded-xl p-6 overflow-hidden">
           <button onClick={() => setShowBanner(false)} className="absolute top-4 right-4 text-primary-foreground/60 hover:text-primary-foreground"><X className="w-4 h-4" /></button>
-          <h2 className="font-display text-2xl font-bold text-primary-foreground">{greeting}, Dr. {firstName} 👋</h2>
+          <h2 className="font-display text-2xl font-bold text-primary-foreground">{greeting}, {firstName} 👋</h2>
           <p className="text-primary-foreground/80 mt-1 text-sm">You have 3 proposals in progress and 12 new papers matching your interests.</p>
           <Button onClick={() => navigate('/literature')} size="sm" className="mt-4 bg-background/20 text-primary-foreground hover:bg-background/30 backdrop-blur-sm">
             Continue Research →
@@ -96,7 +114,7 @@ const Dashboard = () => {
             <span className="text-xs text-primary cursor-pointer hover:text-primary-hover">View All</span>
           </div>
           <div className="space-y-4 max-h-80 overflow-auto">
-            {mockAgentLogs.slice(0, 6).map((log) => (
+            {activityLogs.slice(0, 6).map((log) => (
               <div key={log.id} className="flex items-start gap-3 hover:bg-muted/30 rounded-lg p-2 transition-colors">
                 <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `${agentColors[log.agent_name] || '#7C3AED'}20` }}>
                   <div className="w-2.5 h-2.5 rounded-full" style={{ background: agentColors[log.agent_name] || '#7C3AED' }} />
@@ -117,7 +135,7 @@ const Dashboard = () => {
             <button className="text-muted-foreground hover:text-foreground transition-colors"><RotateCw className="w-4 h-4" /></button>
           </div>
           <div className="space-y-2">
-            {mockAgents.map((agent) => (
+            {agents.map((agent) => (
               <div key={agent.name} className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-muted/30 transition-colors">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className={`w-2 h-2 rounded-full flex-shrink-0 ${agent.status === 'active' ? 'bg-success' : agent.status === 'processing' ? 'bg-warning animate-pulse' : 'bg-muted-foreground/30'}`} />

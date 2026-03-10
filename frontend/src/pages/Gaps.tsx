@@ -1,17 +1,30 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Crosshair, ArrowRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { mockGaps } from '@/lib/mock-data';
+import { gapsApi } from '@/lib/api';
 
 const Gaps = () => {
   const [analyzed, setAnalyzed] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [aiResponse, setAiResponse] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleAnalyze = () => {
+  const handleAnalyze = async () => {
     setProcessing(true);
-    setTimeout(() => { setProcessing(false); setAnalyzed(true); }, 2000);
+    const topic = textareaRef.current?.value || 'Federated learning applications in healthcare';
+    try {
+      const result = await gapsApi.identify(topic);
+      if (result && result.ai_response) {
+        setAiResponse(result.ai_response);
+      }
+    } catch {
+      // fallback to mock
+    }
+    setProcessing(false);
+    setAnalyzed(true);
   };
 
   const getScoreColor = (score: number) => score >= 80 ? 'text-success border-success' : score >= 50 ? 'text-warning border-warning' : 'text-destructive border-destructive';
@@ -23,7 +36,7 @@ const Gaps = () => {
         <p className="text-muted-foreground mt-1">Discover underexplored intersections and research opportunities</p>
       </div>
 
-      <Textarea placeholder="Describe your research area, paste your abstract, or enter a hypothesis..." className="min-h-[120px] bg-card border-border" defaultValue="Federated learning applications in healthcare, specifically for rare disease diagnosis with privacy constraints" />
+      <Textarea ref={textareaRef} placeholder="Describe your research area, paste your abstract, or enter a hypothesis..." className="min-h-[120px] bg-card border-border" defaultValue="Federated learning applications in healthcare, specifically for rare disease diagnosis with privacy constraints" />
       <Button onClick={handleAnalyze} className="bg-gradient-primary text-primary-foreground hover:glow-primary" disabled={processing}>
         <Crosshair className="w-4 h-4 mr-2" /> Find Gaps
       </Button>
@@ -40,6 +53,22 @@ const Gaps = () => {
 
       {analyzed && !processing && (
         <div className="space-y-4">
+          {aiResponse && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-dark rounded-xl p-5 border-l-4 border-primary">
+              <div className="flex items-center gap-1.5 mb-3">
+                <div className="w-2 h-2 rounded-full bg-success" />
+                <span className="text-xs text-muted-foreground font-medium">Gap Identification Agent (AI Response)</span>
+              </div>
+              <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                {aiResponse.split(/(\*\*.*?\*\*)/).map((part, i) =>
+                  part.startsWith('**') && part.endsWith('**')
+                    ? <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
+                    : <span key={i}>{part}</span>
+                )}
+              </div>
+            </motion.div>
+          )}
+
           <p className="text-sm text-muted-foreground">{mockGaps.length} gaps identified, sorted by opportunity score</p>
           {mockGaps.map((gap, i) => (
             <motion.div key={gap.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}

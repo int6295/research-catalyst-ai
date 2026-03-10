@@ -6,19 +6,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import FloatingOrbs from '@/components/FloatingOrbs';
 import { useNavigate } from 'react-router-dom';
+import { authApi } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const navigate = useNavigate();
+  const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await authApi.login({ email, password });
       navigate('/dashboard');
-    }, 1000);
+    } catch (error: any) {
+      toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -50,11 +59,11 @@ const Login = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="relative">
               <Mail className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-              <Input type="email" placeholder="Email address" className="pl-10 h-11 bg-card border-border focus:border-primary transition-colors" required />
+              <Input type="email" placeholder="Email address" className="pl-10 h-11 bg-card border-border focus:border-primary transition-colors" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="relative">
               <Lock className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-              <Input type={showPassword ? 'text' : 'password'} placeholder="Password" className="pl-10 pr-10 h-11 bg-card border-border focus:border-primary transition-colors" required />
+              <Input type={showPassword ? 'text' : 'password'} placeholder="Password" className="pl-10 pr-10 h-11 bg-card border-border focus:border-primary transition-colors" required value={password} onChange={(e) => setPassword(e.target.value)} />
               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-3 text-muted-foreground hover:text-foreground">
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>

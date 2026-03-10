@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Send, Sparkles, Search, FileText, ShieldCheck, FlaskConical, BookOpen } from 'lucide-react';
-import { mockChatMessages } from '@/lib/mock-data';
+import { chatApi } from '@/lib/api';
 import type { ChatMessage } from '@/lib/types';
 
 const suggestions = [
@@ -14,7 +14,7 @@ const suggestions = [
 ];
 
 const Chat = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>(mockChatMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -23,20 +23,62 @@ const Chat = () => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, typing]);
 
-  const send = (text: string) => {
+  // Load chat history on mount
+  useEffect(() => {
+    const loadHistory = async () => {
+      try {
+        const history = await chatApi.history();
+        if (history && history.length > 0) {
+          setMessages(history);
+        }
+      } catch {
+        // No history or not authenticated — start fresh
+      }
+    };
+    loadHistory();
+  }, []);
+
+  const send = async (text: string) => {
     if (!text.trim()) return;
-    const userMsg: ChatMessage = { id: Date.now().toString(), user_id: '1', role: 'user', content: text, created_at: new Date().toISOString() };
-    setMessages(m => [...m, userMsg]);
+    const userMsg: ChatMessage = {
+      id: Date.now().toString(),
+      user_id: '1',
+      role: 'user',
+      content: text,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((m) => [...m, userMsg]);
     setInput('');
     setTyping(true);
-    setTimeout(() => {
-      const aiMsg: ChatMessage = {
-        id: (Date.now() + 1).toString(), user_id: '1', role: 'assistant', content: `Based on my analysis, here's what I found regarding "${text.slice(0, 50)}...":\n\n1. **Key Finding**: This is an active area with significant recent developments.\n\n2. **Emerging Trends**: Several new approaches have been published in the last 6 months.\n\n3. **Recommendation**: I suggest exploring the intersection of this topic with privacy-preserving methods.\n\nWould you like me to dive deeper into any of these areas?`,
-        agent_name: 'Research Director', created_at: new Date().toISOString(),
-      };
-      setMessages(m => [...m, aiMsg]);
-      setTyping(false);
-    }, 2000);
+
+    try {
+      const aiResponse = await chatApi.send(text);
+      setMessages((m) => [
+        ...m,
+        {
+          id: aiResponse.id,
+          user_id: aiResponse.user_id,
+          role: 'assistant' as const,
+          content: aiResponse.content,
+          agent_name: aiResponse.agent_name,
+          created_at: aiResponse.created_at,
+        },
+      ]);
+    } catch {
+      setMessages((m) => [
+        ...m,
+        {
+          id: (Date.now() + 1).toString(),
+          user_id: '1',
+          role: 'assistant' as const,
+          content:
+            'Sorry, I encountered an error. Please make sure the backend is running at http://localhost:8000.',
+          agent_name: 'System',
+          created_at: new Date().toISOString(),
+        },
+      ]);
+    }
+    setTyping(false);
   };
 
   const hasMessages = messages.length > 0;
@@ -52,7 +94,7 @@ const Chat = () => {
             <h2 className="font-display text-2xl font-bold text-foreground">How can I help your research today?</h2>
             <p className="text-muted-foreground text-sm max-w-md mx-auto">I can search literature, find gaps, design methodologies, write proposals, and more.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto">
-              {suggestions.map(s => (
+              {suggestions.map((s) => (
                 <button key={s.text} onClick={() => send(s.text)}
                   className="glass-dark rounded-xl p-3 text-left text-sm text-muted-foreground hover:text-foreground hover:glow-primary hover:border-glow transition-all duration-300 flex items-start gap-2">
                   <s.icon className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
@@ -92,7 +134,7 @@ const Chat = () => {
             <div className="flex justify-start">
               <div className="glass-dark rounded-2xl rounded-bl-md px-4 py-3">
                 <div className="flex gap-1">
-                  {[0, 1, 2].map(i => (
+                  {[0, 1, 2].map((i) => (
                     <div key={i} className="w-2 h-2 rounded-full bg-primary" style={{ animation: `bounce-dot 1.4s infinite ${i * 0.16}s` }} />
                   ))}
                 </div>
@@ -113,7 +155,7 @@ const Chat = () => {
             placeholder="Ask anything about your research..."
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none px-2"
           />
-          <button onClick={() => send(input)} disabled={!input.trim()}
+          <button onClick={() => send(input)} disabled={!input.trim() || typing}
             className="w-9 h-9 rounded-lg bg-gradient-primary flex items-center justify-center text-primary-foreground disabled:opacity-50 hover:glow-primary transition-all">
             <Send className="w-4 h-4" />
           </button>

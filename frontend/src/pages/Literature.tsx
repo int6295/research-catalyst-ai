@@ -4,6 +4,8 @@ import { Search, Filter, BookOpen, Quote, Bookmark, ExternalLink, Grid, List } f
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { mockPapers } from '@/lib/mock-data';
+import { papersApi } from '@/lib/api';
+import type { Paper } from '@/lib/types';
 
 const sources = ['All', 'ArXiv', 'Semantic Scholar', 'PubMed', 'IEEE'];
 
@@ -12,8 +14,30 @@ const Literature = () => {
   const [activeSource, setActiveSource] = useState('All');
   const [view, setView] = useState<'list' | 'grid'>('list');
   const [searched, setSearched] = useState(false);
+  const [papers, setPapers] = useState<Paper[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const papers = searched ? mockPapers : [];
+  const handleSearch = async () => {
+    setSearched(true);
+    setLoading(true);
+    try {
+      const results = await papersApi.search(query, activeSource);
+      if (results && results.length > 0) {
+        setPapers(results);
+      } else {
+        // Fall back to mock data filtered by query
+        setPapers(mockPapers.filter(p =>
+          !query || p.title.toLowerCase().includes(query.toLowerCase()) ||
+          p.abstract.toLowerCase().includes(query.toLowerCase())
+        ));
+      }
+    } catch {
+      // Fallback to mock data
+      setPapers(mockPapers);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -31,11 +55,11 @@ const Literature = () => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by topic, keywords, author, or DOI..."
             className="h-14 pl-12 text-base bg-card border-border focus:border-primary transition-all"
-            onKeyDown={(e) => e.key === 'Enter' && setSearched(true)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           />
         </div>
-        <Button onClick={() => setSearched(true)} className="h-14 px-8 bg-gradient-primary text-primary-foreground hover:glow-primary">
-          Search
+        <Button onClick={handleSearch} className="h-14 px-8 bg-gradient-primary text-primary-foreground hover:glow-primary" disabled={loading}>
+          {loading ? <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" /> : 'Search'}
         </Button>
       </div>
 

@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import FloatingOrbs from '@/components/FloatingOrbs';
+import { authApi } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 
 const departments = ['Computer Science', 'Physics', 'Biology', 'Chemistry', 'Mathematics', 'Engineering', 'Social Sciences', 'Humanities', 'Medical Sciences', 'Other'];
 const roles = ['Professor', 'Associate Professor', 'Assistant Professor', 'Post-Doc', 'PhD Scholar', 'Research Associate', 'Graduate Student'];
@@ -14,7 +16,12 @@ const Signup = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [institution, setInstitution] = useState('');
+  const [department, setDepartment] = useState('');
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   const getStrength = () => {
     let s = 0;
@@ -28,10 +35,17 @@ const Signup = () => {
   const strengthColors = ['bg-destructive', 'bg-warning', 'bg-info', 'bg-success'];
   const strengthLabels = ['Weak', 'Fair', 'Good', 'Strong'];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => { setLoading(false); navigate('/dashboard'); }, 1000);
+    try {
+      await authApi.signup({ email, password, full_name: fullName, institution, department });
+      navigate('/dashboard');
+    } catch (error: any) {
+      toast({ title: 'Signup failed', description: error.message, variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -56,17 +70,17 @@ const Signup = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="relative">
               <User className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Full Name" className="pl-10 h-11 bg-card border-border" required />
+              <Input placeholder="Full Name" className="pl-10 h-11 bg-card border-border" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
             </div>
             <div className="relative">
               <Mail className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-              <Input type="email" placeholder="Email address" className="pl-10 h-11 bg-card border-border" required />
+              <Input type="email" placeholder="Email address" className="pl-10 h-11 bg-card border-border" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="relative">
               <Building className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Institution / University" className="pl-10 h-11 bg-card border-border" required />
+              <Input placeholder="Institution / University" className="pl-10 h-11 bg-card border-border" required value={institution} onChange={(e) => setInstitution(e.target.value)} />
             </div>
-            <Select><SelectTrigger className="h-11 bg-card border-border"><SelectValue placeholder="Department" /></SelectTrigger><SelectContent>{departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select>
+            <Select value={department} onValueChange={setDepartment}><SelectTrigger className="h-11 bg-card border-border"><SelectValue placeholder="Department" /></SelectTrigger><SelectContent>{departments.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select>
             <Select><SelectTrigger className="h-11 bg-card border-border"><SelectValue placeholder="Role" /></SelectTrigger><SelectContent>{roles.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>
             <div>
               <div className="relative">

@@ -4,7 +4,8 @@ import { User, Palette, Key, Database, Info, Camera } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { mockUser } from '@/lib/mock-data';
+import { getStoredUser, userApi, authApi } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 
 const tabs = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -16,6 +17,29 @@ const tabs = [
 
 const SettingsPage = () => {
   const [activeTab, setActiveTab] = useState('profile');
+  const storedUser = getStoredUser();
+  const { toast } = useToast();
+
+  const [fullName, setFullName] = useState(storedUser?.full_name || '');
+  const [institution, setInstitution] = useState(storedUser?.institution || '');
+  const [department, setDepartment] = useState(storedUser?.department || '');
+  const [bio, setBio] = useState(storedUser?.bio || '');
+
+  const handleSaveProfile = async () => {
+    try {
+      await userApi.updateProfile({ full_name: fullName, institution, department, bio });
+      toast({ title: 'Profile updated', description: 'Your profile has been saved.' });
+    } catch {
+      toast({ title: 'Update failed', description: 'Could not update profile. Is the backend running?', variant: 'destructive' });
+    }
+  };
+
+  const initials = (storedUser?.full_name || 'U')
+    .split(' ')
+    .map((n: string) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div className="flex gap-8 max-w-5xl">
@@ -36,24 +60,27 @@ const SettingsPage = () => {
             <h3 className="font-display text-xl font-bold text-foreground">Profile</h3>
             <div className="flex items-center gap-4">
               <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground text-2xl font-bold relative group cursor-pointer">
-                SC
+                {initials}
                 <div className="absolute inset-0 rounded-full bg-background/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <Camera className="w-5 h-5 text-foreground" />
                 </div>
               </div>
               <div>
-                <p className="font-semibold text-foreground">{mockUser.full_name}</p>
-                <p className="text-sm text-muted-foreground">{mockUser.email}</p>
+                <p className="font-semibold text-foreground">{storedUser?.full_name || 'User'}</p>
+                <p className="text-sm text-muted-foreground">{storedUser?.email || ''}</p>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div><label className="text-sm text-muted-foreground">Full Name</label><Input defaultValue={mockUser.full_name} className="mt-1 bg-card border-border" /></div>
-              <div><label className="text-sm text-muted-foreground">Email</label><Input defaultValue={mockUser.email} className="mt-1 bg-card border-border" disabled /></div>
-              <div><label className="text-sm text-muted-foreground">Institution</label><Input defaultValue={mockUser.institution} className="mt-1 bg-card border-border" /></div>
-              <div><label className="text-sm text-muted-foreground">Department</label><Input defaultValue={mockUser.department} className="mt-1 bg-card border-border" /></div>
+              <div><label className="text-sm text-muted-foreground">Full Name</label><Input value={fullName} onChange={e => setFullName(e.target.value)} className="mt-1 bg-card border-border" /></div>
+              <div><label className="text-sm text-muted-foreground">Email</label><Input value={storedUser?.email || ''} className="mt-1 bg-card border-border" disabled /></div>
+              <div><label className="text-sm text-muted-foreground">Institution</label><Input value={institution} onChange={e => setInstitution(e.target.value)} className="mt-1 bg-card border-border" /></div>
+              <div><label className="text-sm text-muted-foreground">Department</label><Input value={department} onChange={e => setDepartment(e.target.value)} className="mt-1 bg-card border-border" /></div>
             </div>
-            <div><label className="text-sm text-muted-foreground">Bio</label><Textarea defaultValue={mockUser.bio} className="mt-1 bg-card border-border" /></div>
-            <Button className="bg-gradient-primary text-primary-foreground hover:glow-primary">Save Changes</Button>
+            <div><label className="text-sm text-muted-foreground">Bio</label><Textarea value={bio} onChange={e => setBio(e.target.value)} className="mt-1 bg-card border-border" /></div>
+            <div className="flex gap-3">
+              <Button onClick={handleSaveProfile} className="bg-gradient-primary text-primary-foreground hover:glow-primary">Save Changes</Button>
+              <Button variant="outline" onClick={() => authApi.logout()}>Sign Out</Button>
+            </div>
           </>
         )}
         {activeTab === 'appearance' && (
