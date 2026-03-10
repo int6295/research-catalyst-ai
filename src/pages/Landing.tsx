@@ -5,7 +5,7 @@ import FloatingOrbs from '@/components/FloatingOrbs';
 import { Button } from '@/components/ui/button';
 
 const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.08 } } };
-const fadeUp = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] } } };
+const fadeUp = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] as [number, number, number, number] } } };
 
 const features = [
   { title: 'AI Literature Mining', desc: 'Search millions of papers across ArXiv, Semantic Scholar, and PubMed. Get AI-powered summaries and relevance scoring instantly.', icon: BookOpen, span: 'md:col-span-2' },
