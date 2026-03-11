@@ -67,33 +67,22 @@ export const authApi = {
     institution?: string;
     department?: string;
   }) => {
-    const { data: authData, error } = await supabase.auth.signUp({
-      email: data.email,
-      password: data.password,
-      options: {
-        data: {
-          full_name: data.full_name,
-          institution: data.institution || '',
-          department: data.department || '',
-        },
-      },
+    const res = await fetch(`${API_BASE_URL}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
     });
-    if (error) throw new Error(error.message);
 
-    // Fetch profile from backend (auto-creates on first call)
-    if (authData.session) {
+    if (!res.ok) {
+      let err;
       try {
-        const profile = await authApi.me();
-        setStoredUser(profile);
-      } catch {
-        // Profile will be created on next /me call
-        setStoredUser({
-          email: data.email,
-          full_name: data.full_name,
-        });
-      }
+        err = await res.json();
+      } catch (e) { }
+      throw new Error(err?.detail || "Signup failed");
     }
-    return authData;
+
+    // Now securely login assuming account creation was successful
+    return authApi.login({ email: data.email, password: data.password });
   },
 
   login: async (data: { email: string; password: string }) => {
