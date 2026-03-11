@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173"
 
-    # Gemini AI (for AI agents)
-    GEMINI_API_KEY: str = ""
+    # Groq AI (for AI agents)
+    GROQ_API_KEY: str = ""
 
     class Config:
         env_file = ".env"

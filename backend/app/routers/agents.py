@@ -22,8 +22,8 @@ async def get_agent_status():
             "name": agent.name,
             "description": agent.description,
             "model": agent.model_name,
-            "has_api_key": agent.model is not None,
-            "status": "active" if agent.model else "mock",
+            "has_api_key": agent.client is not None,
+            "status": "active" if agent.client else "mock",
         })
     return agents_info
 

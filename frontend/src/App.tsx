@@ -10,7 +10,8 @@ import ForgotPassword from "./pages/ForgotPassword";
 import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Dashboard from "./pages/Dashboard";
-import Literature from "./pages/Literature";
+import DocumentAI from "./pages/DocumentAI";
+import CrewAI from "./pages/CrewAI";
 import Trends from "./pages/Trends";
 import Gaps from "./pages/Gaps";
 import Methodology from "./pages/Methodology";
@@ -35,7 +36,8 @@ const App = () => (
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/literature" element={<Literature />} />
+            <Route path="/documents" element={<DocumentAI />} />
+            <Route path="/crew" element={<CrewAI />} />
             <Route path="/trends" element={<Trends />} />
             <Route path="/gaps" element={<Gaps />} />
             <Route path="/methodology" element={<Methodology />} />

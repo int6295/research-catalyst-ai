@@ -1,26 +1,27 @@
 import { motion } from 'framer-motion';
-import { BookOpen, Search, FileText, ShieldCheck, TrendingUp, RotateCw, X } from 'lucide-react';
+import { BookOpen, Search, FileText, ShieldCheck, TrendingUp, RotateCw, X, Sparkles, Network, Database } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, LineChart, Line } from 'recharts';
-import { mockAgents, mockAgentLogs, mockTopicDistribution, mockSparklineData } from '@/lib/mock-data';
 import { Button } from '@/components/ui/button';
-import { getStoredUser } from '@/lib/api';
 import { agentsApi } from '@/lib/api';
 
-const metrics = [
-  { label: 'Papers Analyzed', value: 1247, icon: BookOpen, color: '#7C3AED', data: mockSparklineData.papers },
-  { label: 'Gaps Discovered', value: 38, icon: Search, color: '#06B6D4', data: mockSparklineData.gaps },
-  { label: 'Proposals Drafted', value: 12, icon: FileText, color: '#10B981', data: mockSparklineData.proposals },
-  { label: 'Avg Novelty', value: 87, icon: ShieldCheck, color: '#8B5CF6', suffix: '%', isGauge: true },
-];
+interface AgentStatus {
+  key: string;
+  name: string;
+  description: string;
+  model: string;
+  has_api_key: boolean;
+  status: string;
+}
 
-const quickActions = [
-  { icon: Search, title: 'New Literature Search', subtitle: 'Discover relevant papers', to: '/literature' },
-  { icon: TrendingUp, title: 'Analyze Trends', subtitle: 'Explore emerging topics', to: '/trends' },
-  { icon: FileText, title: 'Draft Proposal', subtitle: 'Generate a grant proposal', to: '/grants' },
-  { icon: ShieldCheck, title: 'Check Novelty', subtitle: 'Score your research', to: '/novelty' },
-];
+interface ActivityLog {
+  id: string;
+  agent_name: string;
+  action: string;
+  status: string;
+  duration_ms: number;
+  created_at: string;
+}
 
 const agentColors: Record<string, string> = {
   'Literature Mining Agent': '#7C3AED',
@@ -32,32 +33,60 @@ const agentColors: Record<string, string> = {
   'Methodology Design Agent': '#F97316',
 };
 
-const AnimatedNumber = ({ value, suffix = '' }: { value: number; suffix?: string }) => {
-  return <span className="font-mono text-3xl font-bold text-foreground">{value.toLocaleString()}{suffix}</span>;
-};
+const quickActions = [
+  { icon: Network, title: 'Autonomous Crew', subtitle: 'Powerful Multi-Agent Orchestrator', to: '/crew' },
+  { icon: Database, title: 'Document AI (RAG)', subtitle: 'Chat with your uploaded PDFs', to: '/documents' },
+  { icon: TrendingUp, title: 'Analyze Trends', subtitle: 'Explore emerging topics', to: '/trends' },
+  { icon: FileText, title: 'Draft Proposal', subtitle: 'Generate a grant proposal', to: '/grants' },
+  { icon: ShieldCheck, title: 'Check Novelty', subtitle: 'Score your research', to: '/novelty' },
+];
 
 const Dashboard = () => {
   const [showBanner, setShowBanner] = useState(true);
-  const [activityLogs, setActivityLogs] = useState(mockAgentLogs);
-  const [agents, setAgents] = useState(mockAgents);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [agents, setAgents] = useState<AgentStatus[]>([]);
+  const [loadingAgents, setLoadingAgents] = useState(true);
+  const [loadingLogs, setLoadingLogs] = useState(true);
   const navigate = useNavigate();
-  const storedUser = getStoredUser();
-  const userName = storedUser?.full_name || 'Researcher';
-  const firstName = userName.split(' ').pop() || userName.split(' ')[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   useEffect(() => {
-    const loadData = async () => {
+    const loadAgents = async () => {
       try {
-        const logs = await agentsApi.logs(8);
-        if (logs && logs.length > 0) setActivityLogs(logs);
+        const data = await agentsApi.status();
+        setAgents(data);
       } catch {
-        // fallback to mock
+        // Backend not running
+      } finally {
+        setLoadingAgents(false);
       }
     };
-    loadData();
+
+    const loadLogs = async () => {
+      try {
+        const data = await agentsApi.logs(8);
+        setActivityLogs(data);
+      } catch {
+        // No logs yet
+      } finally {
+        setLoadingLogs(false);
+      }
+    };
+
+    loadAgents();
+    loadLogs();
   }, []);
+
+  const refreshAgents = async () => {
+    setLoadingAgents(true);
+    try {
+      const data = await agentsApi.status();
+      setAgents(data);
+    } catch { /* ignore */ } finally {
+      setLoadingAgents(false);
+    }
+  };
 
   return (
     <div className="space-y-6 max-w-7xl">
@@ -65,66 +94,79 @@ const Dashboard = () => {
       {showBanner && (
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="relative bg-gradient-primary rounded-xl p-6 overflow-hidden">
           <button onClick={() => setShowBanner(false)} className="absolute top-4 right-4 text-primary-foreground/60 hover:text-primary-foreground"><X className="w-4 h-4" /></button>
-          <h2 className="font-display text-2xl font-bold text-primary-foreground">{greeting}, {firstName} 👋</h2>
-          <p className="text-primary-foreground/80 mt-1 text-sm">You have 3 proposals in progress and 12 new papers matching your interests.</p>
-          <Button onClick={() => navigate('/literature')} size="sm" className="mt-4 bg-background/20 text-primary-foreground hover:bg-background/30 backdrop-blur-sm">
-            Continue Research →
+          <h2 className="font-display text-2xl font-bold text-primary-foreground">{greeting}, Researcher 👋</h2>
+          <p className="text-primary-foreground/80 mt-1 text-sm">Your AI research team of {agents.length || 7} agents is ready to help. Start by searching literature or chatting with the Research Director.</p>
+          <Button onClick={() => navigate('/chat')} size="sm" className="mt-4 bg-background/20 text-primary-foreground hover:bg-background/30 backdrop-blur-sm">
+            <Sparkles className="w-4 h-4 mr-2" /> Chat with Research Director →
           </Button>
         </motion.div>
       )}
 
-      {/* Metrics */}
+      {/* Agent Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {metrics.map((m, i) => (
-          <motion.div key={m.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}
+        {(agents.length > 0 ? agents.slice(0, 4) : Array.from({ length: 4 })).map((agent, i) => (
+          <motion.div key={agent ? (agent as AgentStatus).key : i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}
             className="glass-dark rounded-xl p-5 hover:glow-primary transition-all duration-300">
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: `${m.color}20` }}>
-                <m.icon className="w-5 h-5" style={{ color: m.color }} />
-              </div>
-            </div>
-            <AnimatedNumber value={m.value} suffix={m.suffix} />
-            <p className="text-sm text-muted-foreground mt-1">{m.label}</p>
-            {!m.isGauge && (
-              <div className="h-8 mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={m.data.map((v, j) => ({ v, i: j }))}>
-                    <Line type="monotone" dataKey="v" stroke={m.color} strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-            {m.isGauge && (
-              <div className="h-8 mt-2 flex items-center">
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div className="h-2 rounded-full bg-gradient-primary" style={{ width: `${m.value}%` }} />
+            {agent ? (
+              <>
+                <div className="flex items-start justify-between mb-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center`} style={{ background: `${agentColors[(agent as AgentStatus).name] || '#7C3AED'}20` }}>
+                    <div className={`w-3 h-3 rounded-full ${(agent as AgentStatus).status === 'active' ? 'bg-success' : 'bg-warning animate-pulse'}`} />
+                  </div>
                 </div>
+                <p className="font-semibold text-foreground text-sm">{(agent as AgentStatus).name}</p>
+                <p className="text-xs text-muted-foreground mt-1">{(agent as AgentStatus).status === 'active' ? 'Online — AI Powered' : 'Mock Mode'}</p>
+                <p className="text-xs text-muted-foreground/60 mt-0.5">{(agent as AgentStatus).model}</p>
+              </>
+            ) : (
+              <div className="animate-pulse space-y-3">
+                <div className="w-10 h-10 rounded-lg bg-muted" />
+                <div className="h-4 bg-muted rounded w-3/4" />
+                <div className="h-3 bg-muted rounded w-1/2" />
               </div>
             )}
           </motion.div>
         ))}
       </div>
 
-      {/* Activity + Agents */}
+      {/* Activity + All Agents */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* Activity */}
         <div className="lg:col-span-3 glass-dark rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-foreground">Recent Activity</h3>
-            <span className="text-xs text-primary cursor-pointer hover:text-primary-hover">View All</span>
           </div>
           <div className="space-y-4 max-h-80 overflow-auto">
-            {activityLogs.slice(0, 6).map((log) => (
-              <div key={log.id} className="flex items-start gap-3 hover:bg-muted/30 rounded-lg p-2 transition-colors">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `${agentColors[log.agent_name] || '#7C3AED'}20` }}>
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ background: agentColors[log.agent_name] || '#7C3AED' }} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-foreground">{log.action}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{log.agent_name} • {log.created_at.split('T')[1]?.slice(0,5)}</p>
-                </div>
+            {loadingLogs ? (
+              <div className="space-y-3">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="animate-pulse flex gap-3 p-2">
+                    <div className="w-8 h-8 rounded-full bg-muted flex-shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-muted rounded w-3/4" />
+                      <div className="h-3 bg-muted rounded w-1/2" />
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            ) : activityLogs.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-sm text-muted-foreground">No activity yet. Start using the agents to see activity here!</p>
+                <Button variant="outline" size="sm" className="mt-3" onClick={() => navigate('/chat')}>Start Chatting</Button>
+              </div>
+            ) : (
+              activityLogs.slice(0, 6).map((log) => (
+                <div key={log.id} className="flex items-start gap-3 hover:bg-muted/30 rounded-lg p-2 transition-colors">
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: `${agentColors[log.agent_name] || '#7C3AED'}20` }}>
+                    <div className="w-2.5 h-2.5 rounded-full" style={{ background: agentColors[log.agent_name] || '#7C3AED' }} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-foreground">{log.action}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{log.agent_name} • {log.duration_ms}ms</p>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -132,58 +174,27 @@ const Dashboard = () => {
         <div className="lg:col-span-2 glass-dark rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-foreground">AI Agents</h3>
-            <button className="text-muted-foreground hover:text-foreground transition-colors"><RotateCw className="w-4 h-4" /></button>
+            <button onClick={refreshAgents} className="text-muted-foreground hover:text-foreground transition-colors"><RotateCw className={`w-4 h-4 ${loadingAgents ? 'animate-spin' : ''}`} /></button>
           </div>
           <div className="space-y-2">
-            {agents.map((agent) => (
-              <div key={agent.name} className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-muted/30 transition-colors">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${agent.status === 'active' ? 'bg-success' : agent.status === 'processing' ? 'bg-warning animate-pulse' : 'bg-muted-foreground/30'}`} />
-                  <span className="text-sm text-foreground truncate">{agent.name}</span>
+            {loadingAgents ? (
+              Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="animate-pulse flex items-center gap-2 py-2 px-2">
+                  <div className="w-2 h-2 rounded-full bg-muted" />
+                  <div className="h-4 bg-muted rounded flex-1" />
                 </div>
-                <span className="text-xs text-muted-foreground flex-shrink-0">{agent.lastActivity}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="glass-dark rounded-xl p-5">
-          <h3 className="font-semibold text-foreground mb-4">Research Activity</h3>
-          <div className="grid grid-cols-[repeat(52,1fr)] gap-[2px]">
-            {Array.from({ length: 52 * 7 }, (_, i) => {
-              const val = Math.random() > 0.6 ? Math.floor(Math.random() * 4) : 0;
-              return (
-                <div key={i} className="aspect-square rounded-sm" style={{
-                  background: val === 0 ? 'hsl(var(--muted))' : `rgba(124, 58, 237, ${0.2 + val * 0.25})`,
-                }} />
-              );
-            })}
-          </div>
-        </div>
-        <div className="glass-dark rounded-xl p-5">
-          <h3 className="font-semibold text-foreground mb-4">Topic Distribution</h3>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={mockTopicDistribution} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={3} dataKey="value">
-                  {mockTopicDistribution.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ background: 'hsl(248, 50%, 8%)', border: '1px solid rgba(124,58,237,0.2)', borderRadius: 8, color: '#fff', fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex flex-wrap gap-3 mt-2">
-            {mockTopicDistribution.map((t) => (
-              <div key={t.name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <div className="w-2.5 h-2.5 rounded-full" style={{ background: t.color }} />
-                {t.name}
-              </div>
-            ))}
+              ))
+            ) : (
+              agents.map((agent) => (
+                <div key={agent.name} className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-muted/30 transition-colors">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className={`w-2 h-2 rounded-full flex-shrink-0 ${agent.status === 'active' ? 'bg-success' : 'bg-warning animate-pulse'}`} />
+                    <span className="text-sm text-foreground truncate">{agent.name}</span>
+                  </div>
+                  <span className={`text-xs flex-shrink-0 ${agent.status === 'active' ? 'text-success' : 'text-warning'}`}>{agent.status}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

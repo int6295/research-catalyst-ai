@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FileText, ArrowRight, Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,19 +15,22 @@ const Grants = () => {
   const [generated, setGenerated] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [aiContent, setAiContent] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Form data
-  const [title, setTitle] = useState('Privacy-Preserving Federated Learning for Rare Disease Diagnosis');
+  // Form data — empty by default
+  const [title, setTitle] = useState('');
   const [agency, setAgency] = useState('NSF');
   const [duration, setDuration] = useState('3 Years');
-  const [budget, setBudget] = useState('$750,000');
-  const [problemStatement, setProblemStatement] = useState('Rare diseases affect over 300M people globally, yet diagnosis remains challenging due to data scarcity and privacy constraints.');
-  const [methodology, setMethodology] = useState('Federated learning with differential privacy, synthetic data augmentation, cross-institutional knowledge distillation.');
-  const [expectedImpact, setExpectedImpact] = useState('Diagnostic accuracy within 5% of centralized baselines with formal privacy guarantees across 5 partner institutions.');
+  const [budget, setBudget] = useState('');
+  const [problemStatement, setProblemStatement] = useState('');
+  const [methodology, setMethodology] = useState('');
+  const [expectedImpact, setExpectedImpact] = useState('');
   const [writingStyle, setWritingStyle] = useState('Formal Academic');
 
   const handleGenerate = async () => {
+    if (!title.trim()) return;
     setGenerating(true);
+    setError(null);
     try {
       const result = await proposalsApi.generate({
         title,
@@ -42,19 +45,13 @@ const Grants = () => {
       if (result && result.content && result.content.ai_generated) {
         setAiContent(result.content.ai_generated);
       }
-    } catch {
-      // Continue without AI content
+      setGenerated(true);
+    } catch (err) {
+      setError('Failed to generate proposal. Make sure the backend is running.');
+    } finally {
+      setGenerating(false);
     }
-    setGenerating(false);
-    setGenerated(true);
   };
-
-  const defaultSections = [
-    { title: 'Executive Summary', content: 'This proposal presents a novel federated learning framework designed specifically for rare disease diagnosis across distributed healthcare institutions. By combining differential privacy with advanced few-shot learning techniques, we address the fundamental challenge of training accurate diagnostic models on extremely limited, privacy-sensitive patient data distributed across multiple hospitals.', strength: 85 },
-    { title: 'Problem Statement & Significance', content: problemStatement || 'Rare diseases affect over 300 million people globally, yet diagnosis remains a significant challenge due to the scarcity of labeled data at any single institution. Traditional machine learning approaches require centralized data collection, which conflicts with patient privacy regulations (HIPAA, GDPR) and institutional data governance policies.', strength: 90 },
-    { title: 'Proposed Methodology', content: methodology || 'We propose FedRare, a three-component framework: (1) Privacy-preserving federated learning with calibrated differential privacy (ε ≤ 1.0), (2) Synthetic data augmentation using federated GANs to address class imbalance, and (3) Cross-institutional knowledge distillation for improved model generalization.', strength: 78 },
-    { title: 'Expected Outcomes & Impact', content: expectedImpact || 'We expect FedRare to achieve diagnostic accuracy within 5% of centralized baselines while providing formal privacy guarantees. The framework will be validated across 5 partner institutions on 3 rare disease categories, establishing a new paradigm for privacy-preserving rare disease AI.', strength: 82 },
-  ];
 
   if (generating) {
     return (
@@ -82,72 +79,31 @@ const Grants = () => {
             <p className="text-sm text-muted-foreground mt-1">{agency} Proposal • Draft v1</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm">Save Draft</Button>
-            <Button variant="outline" size="sm">Export PDF</Button>
+            <Button variant="outline" size="sm" onClick={() => { setGenerated(false); setStep(1); }}>New Proposal</Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-4">
-            {aiContent && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-dark rounded-xl p-5 border-l-4 border-primary">
-                <div className="flex items-center gap-1.5 mb-3">
-                  <div className="w-2 h-2 rounded-full bg-success" />
-                  <span className="text-xs text-muted-foreground font-medium">Grant Writing Agent (AI-Generated)</span>
-                </div>
-                <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
-                  {aiContent.split(/(\*\*.*?\*\*)/).map((part, i) =>
-                    part.startsWith('**') && part.endsWith('**')
-                      ? <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
-                      : <span key={i}>{part}</span>
-                  )}
-                </div>
-              </motion.div>
-            )}
-
-            {defaultSections.map(s => (
-              <div key={s.title} className="glass-dark rounded-xl p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-foreground">{s.title}</h3>
-                  <div className="flex items-center gap-2">
-                    <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
-                      <div className={`h-full rounded-full ${s.strength >= 85 ? 'bg-success' : s.strength >= 70 ? 'bg-warning' : 'bg-destructive'}`} style={{ width: `${s.strength}%` }} />
-                    </div>
-                    <Button variant="outline" size="sm" className="text-xs h-7">AI Rewrite</Button>
-                  </div>
-                </div>
-                <p className="text-sm text-muted-foreground leading-relaxed">{s.content}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-4">
-            <div className="glass-dark rounded-xl p-5">
-              <h3 className="font-semibold text-foreground mb-3">Compliance Check</h3>
-              <div className="space-y-2">
-                {[
-                  { label: 'Word limit', status: 'pass' },
-                  { label: 'Budget format', status: 'pass' },
-                  { label: 'Required sections', status: 'warn' },
-                  { label: 'References format', status: 'pass' },
-                ].map(c => (
-                  <div key={c.label} className="flex items-center gap-2 text-sm">
-                    <span>{c.status === 'pass' ? '✅' : '⚠️'}</span>
-                    <span className="text-muted-foreground">{c.label}</span>
-                  </div>
-                ))}
-              </div>
+        {aiContent && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="glass-dark rounded-xl p-6 border-l-4 border-primary">
+            <div className="flex items-center gap-1.5 mb-3">
+              <div className="w-2 h-2 rounded-full bg-success" />
+              <span className="text-xs text-muted-foreground font-medium">Grant Writing Agent (AI-Generated Proposal)</span>
             </div>
-            <div className="glass-dark rounded-xl p-5">
-              <h3 className="font-semibold text-foreground mb-3">AI Suggestions</h3>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li className="cursor-pointer hover:text-primary transition-colors">• Add preliminary results to strengthen feasibility</li>
-                <li className="cursor-pointer hover:text-primary transition-colors">• Include a data management plan</li>
-                <li className="cursor-pointer hover:text-primary transition-colors">• Expand broader impact section</li>
-              </ul>
+            <div className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+              {aiContent.split(/(\*\*.*?\*\*)/).map((part, i) =>
+                part.startsWith('**') && part.endsWith('**')
+                  ? <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
+                  : <span key={i}>{part}</span>
+              )}
             </div>
+          </motion.div>
+        )}
+
+        {!aiContent && (
+          <div className="glass-dark rounded-xl p-6 text-center">
+            <p className="text-muted-foreground">Proposal saved but AI content was not generated. Try again or check the Gemini API key.</p>
           </div>
-        </div>
+        )}
       </div>
     );
   }
@@ -156,8 +112,14 @@ const Grants = () => {
     <div className="space-y-6 max-w-3xl mx-auto">
       <div className="text-center">
         <h2 className="font-display text-3xl font-bold text-foreground">Grant Proposal Writer</h2>
-        <p className="text-muted-foreground mt-1">Generate funding-ready proposals in minutes</p>
+        <p className="text-muted-foreground mt-1">AI-powered proposal generation using the Grant Writing Agent</p>
       </div>
+
+      {error && (
+        <div className="glass-dark rounded-xl p-4 text-center border border-destructive/30">
+          <p className="text-destructive text-sm">{error}</p>
+        </div>
+      )}
 
       {/* Stepper */}
       <div className="flex items-center justify-center gap-2">
@@ -180,15 +142,15 @@ const Grants = () => {
             <div className="flex gap-1 bg-card border border-border rounded-lg p-1">
               {durations.map(d => <button key={d} onClick={() => setDuration(d)} className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors ${duration === d ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'}`}>{d}</button>)}
             </div>
-            <Input placeholder="Budget Range" className="bg-card border-border" value={budget} onChange={e => setBudget(e.target.value)} />
+            <Input placeholder="Budget Range (e.g. $750,000)" className="bg-card border-border" value={budget} onChange={e => setBudget(e.target.value)} />
           </>
         )}
         {step === 2 && (
           <>
             <h3 className="font-semibold text-foreground">Research Content</h3>
-            <Textarea placeholder="Problem Statement..." className="min-h-[100px] bg-card border-border" value={problemStatement} onChange={e => setProblemStatement(e.target.value)} />
-            <Textarea placeholder="Methodology Summary..." className="min-h-[80px] bg-card border-border" value={methodology} onChange={e => setMethodology(e.target.value)} />
-            <Textarea placeholder="Expected Impact..." className="min-h-[80px] bg-card border-border" value={expectedImpact} onChange={e => setExpectedImpact(e.target.value)} />
+            <Textarea placeholder="Problem Statement — What problem does your research solve?" className="min-h-[100px] bg-card border-border" value={problemStatement} onChange={e => setProblemStatement(e.target.value)} />
+            <Textarea placeholder="Methodology Summary — How will you approach this?" className="min-h-[80px] bg-card border-border" value={methodology} onChange={e => setMethodology(e.target.value)} />
+            <Textarea placeholder="Expected Impact — What outcomes do you expect?" className="min-h-[80px] bg-card border-border" value={expectedImpact} onChange={e => setExpectedImpact(e.target.value)} />
           </>
         )}
         {step === 3 && (
@@ -208,7 +170,7 @@ const Grants = () => {
           {step < 3 ? (
             <Button onClick={() => setStep(s => s + 1)} className="bg-gradient-primary text-primary-foreground">Next <ArrowRight className="w-4 h-4 ml-1" /></Button>
           ) : (
-            <Button onClick={handleGenerate} className="bg-gradient-primary text-primary-foreground hover:glow-primary">
+            <Button onClick={handleGenerate} className="bg-gradient-primary text-primary-foreground hover:glow-primary" disabled={!title.trim()}>
               <Sparkles className="w-4 h-4 mr-2" /> Generate Proposal
             </Button>
           )}

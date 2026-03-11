@@ -4,10 +4,10 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Initialize Supabase client
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Initialize Supabase client (may be empty in dev mode)
+export const supabase = createClient(SUPABASE_URL || 'https://placeholder.supabase.co', SUPABASE_ANON_KEY || 'placeholder');
 
-// ─── Token & User helpers ───────────────────────────────────────────
+// --- Token & User helpers ---
 
 export function getStoredUser() {
   const user = localStorage.getItem('user');
@@ -22,7 +22,7 @@ export function clearTokens() {
   localStorage.removeItem('user');
 }
 
-// ─── Generic fetch wrapper with Supabase JWT ────────────────────────
+// --- Generic fetch wrapper ---
 
 async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const headers: Record<string, string> = {
@@ -30,10 +30,14 @@ async function apiFetch(endpoint: string, options: RequestInit = {}) {
     ...((options.headers as Record<string, string>) || {}),
   };
 
-  // Get current Supabase session token
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session?.access_token) {
-    headers['Authorization'] = `Bearer ${session.access_token}`;
+  // Try to get Supabase session token (optional in dev mode)
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      headers['Authorization'] = `Bearer ${session.access_token}`;
+    }
+  } catch {
+    // No auth — backend will use dev user
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -41,23 +45,15 @@ async function apiFetch(endpoint: string, options: RequestInit = {}) {
     headers,
   });
 
-  if (response.status === 401) {
-    // Try to refresh via Supabase
-    const { data: { session: refreshedSession } } = await supabase.auth.refreshSession();
-    if (refreshedSession?.access_token) {
-      headers['Authorization'] = `Bearer ${refreshedSession.access_token}`;
-      return fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
-    } else {
-      clearTokens();
-      window.location.href = '/login';
-      throw new Error('Session expired');
-    }
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => 'Request failed');
+    throw new Error(errorText);
   }
 
   return response;
 }
 
-// ─── Auth API (Supabase) ────────────────────────────────────────────
+// --- Auth API (Supabase) ---
 
 export const authApi = {
   signup: async (data: {
@@ -81,7 +77,6 @@ export const authApi = {
       throw new Error(err?.detail || "Signup failed");
     }
 
-    // Now securely login assuming account creation was successful
     return authApi.login({ email: data.email, password: data.password });
   },
 
@@ -92,7 +87,6 @@ export const authApi = {
     });
     if (error) throw new Error(error.message);
 
-    // Fetch profile from backend
     if (authData.session) {
       try {
         const profile = await authApi.me();
@@ -106,7 +100,6 @@ export const authApi = {
 
   me: async () => {
     const res = await apiFetch('/api/auth/me');
-    if (!res.ok) throw new Error('Not authenticated');
     return res.json();
   },
 
@@ -117,12 +110,11 @@ export const authApi = {
   },
 };
 
-// ─── Papers API ─────────────────────────────────────────────────────
+// --- Papers API ---
 
 export const papersApi = {
   list: async () => {
     const res = await apiFetch('/api/papers');
-    if (!res.ok) throw new Error('Failed to load papers');
     return res.json();
   },
 
@@ -131,7 +123,6 @@ export const papersApi = {
       method: 'POST',
       body: JSON.stringify({ query, source }),
     });
-    if (!res.ok) throw new Error('Search failed');
     return res.json();
   },
 
@@ -140,22 +131,19 @@ export const papersApi = {
       method: 'POST',
       body: JSON.stringify(paper),
     });
-    if (!res.ok) throw new Error('Failed to save paper');
     return res.json();
   },
 
   delete: async (id: string) => {
-    const res = await apiFetch(`/api/papers/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Failed to delete paper');
+    await apiFetch(`/api/papers/${id}`, { method: 'DELETE' });
   },
 };
 
-// ─── Gaps API ───────────────────────────────────────────────────────
+// --- Gaps API ---
 
 export const gapsApi = {
   list: async () => {
     const res = await apiFetch('/api/gaps');
-    if (!res.ok) throw new Error('Failed to load gaps');
     return res.json();
   },
 
@@ -164,17 +152,15 @@ export const gapsApi = {
       method: 'POST',
       body: JSON.stringify({ topic, context }),
     });
-    if (!res.ok) throw new Error('Failed to identify gaps');
     return res.json();
   },
 };
 
-// ─── Proposals API ──────────────────────────────────────────────────
+// --- Proposals API ---
 
 export const proposalsApi = {
   list: async () => {
     const res = await apiFetch('/api/proposals');
-    if (!res.ok) throw new Error('Failed to load proposals');
     return res.json();
   },
 
@@ -183,7 +169,6 @@ export const proposalsApi = {
       method: 'POST',
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error('Failed to generate proposal');
     return res.json();
   },
 
@@ -192,22 +177,19 @@ export const proposalsApi = {
       method: 'PUT',
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error('Failed to update proposal');
     return res.json();
   },
 
   delete: async (id: string) => {
-    const res = await apiFetch(`/api/proposals/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Failed to delete proposal');
+    await apiFetch(`/api/proposals/${id}`, { method: 'DELETE' });
   },
 };
 
-// ─── Chat API ───────────────────────────────────────────────────────
+// --- Chat API ---
 
 export const chatApi = {
   history: async (sessionId: string = 'default') => {
     const res = await apiFetch(`/api/chat/history?session_id=${sessionId}`);
-    if (!res.ok) throw new Error('Failed to load chat history');
     return res.json();
   },
 
@@ -216,28 +198,62 @@ export const chatApi = {
       method: 'POST',
       body: JSON.stringify({ content, session_id: sessionId }),
     });
-    if (!res.ok) throw new Error('Failed to send message');
     return res.json();
   },
 };
 
-// ─── Agents API ─────────────────────────────────────────────────────
+// --- Agents API ---
 
 export const agentsApi = {
   status: async () => {
-    const res = await apiFetch('/api/agents/status');
+    const res = await fetch(`${API_BASE_URL}/api/agents/status`);
     if (!res.ok) throw new Error('Failed to load agent status');
     return res.json();
   },
 
   logs: async (limit: number = 20) => {
     const res = await apiFetch(`/api/agents/logs?limit=${limit}`);
-    if (!res.ok) throw new Error('Failed to load agent logs');
     return res.json();
   },
 };
 
-// ─── User API ───────────────────────────────────────────────────────
+// --- Trends API ---
+
+export const trendsApi = {
+  analyze: async (topic: string, timeRange: string = '1Y') => {
+    const res = await apiFetch('/api/trends/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ topic, time_range: timeRange }),
+    });
+    return res.json();
+  },
+};
+
+// --- Methodology API ---
+
+export const methodologyApi = {
+  design: async (researchQuestion: string, methodologyTypes: string[] = []) => {
+    const res = await apiFetch('/api/methodology/design', {
+      method: 'POST',
+      body: JSON.stringify({ research_question: researchQuestion, methodology_types: methodologyTypes }),
+    });
+    return res.json();
+  },
+};
+
+// --- Novelty API ---
+
+export const noveltyApi = {
+  score: async (researchDescription: string) => {
+    const res = await apiFetch('/api/novelty/score', {
+      method: 'POST',
+      body: JSON.stringify({ research_description: researchDescription }),
+    });
+    return res.json();
+  },
+};
+
+// --- User API ---
 
 export const userApi = {
   updateProfile: async (data: any) => {
@@ -245,16 +261,61 @@ export const userApi = {
       method: 'PUT',
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error('Failed to update profile');
     const result = await res.json();
     setStoredUser(result);
     return result;
   },
 };
 
-// ─── Health check ───────────────────────────────────────────────────
+// --- Health check ---
 
 export const healthCheck = async () => {
   const res = await fetch(`${API_BASE_URL}/api/health`);
   return res.json();
+};
+
+// --- RAG API (Document AI) ---
+
+export const ragApi = {
+  upload: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    // We use a custom fetch here because apiFetch sets Content-Type to application/json
+    const headers: Record<string, string> = {};
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+    } catch {}
+
+    const res = await fetch(`${API_BASE_URL}/api/rag/upload`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+    if (!res.ok) throw new Error('Failed to upload document');
+    return res.json();
+  },
+
+  query: async (query: string) => {
+    const res = await apiFetch('/api/rag/query', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    });
+    return res.json();
+  },
+};
+
+// --- Crew AI (Autonomous Multi-Agent) ---
+
+export const crewApi = {
+  synthesize: async (topic: string) => {
+    const res = await apiFetch('/api/crew/synthesize', {
+      method: 'POST',
+      body: JSON.stringify({ topic }),
+    });
+    return res.json();
+  },
 };

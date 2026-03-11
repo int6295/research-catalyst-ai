@@ -59,8 +59,8 @@ const Landing = () => {
             <a href="#features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Features</a>
             <a href="#how-it-works" className="text-sm text-muted-foreground hover:text-foreground transition-colors">How It Works</a>
             <a href="#agents" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Agents</a>
-            <Link to="/login" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Sign In</Link>
-            <Link to="/signup">
+            <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition-colors">Enter App</Link>
+            <Link to="/dashboard">
               <Button className="bg-gradient-primary hover:glow-primary text-primary-foreground text-sm px-5">
                 Get Started Free
               </Button>
@@ -87,7 +87,7 @@ const Landing = () => {
               From literature discovery to grant-ready proposals — let intelligent agents accelerate your entire research lifecycle.
             </motion.p>
             <motion.div variants={fadeUp} className="flex items-center justify-center gap-4 pt-4">
-              <Link to="/signup">
+              <Link to="/dashboard">
                 <Button size="lg" className="bg-gradient-primary text-primary-foreground hover:glow-primary-strong transition-all hover:scale-105 px-8 text-base">
                   Get Started Free <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
@@ -185,9 +185,9 @@ const Landing = () => {
           <div className="relative z-10">
             <h2 className="font-display text-3xl font-bold text-primary-foreground mb-4">Ready to Supercharge Your Research?</h2>
             <p className="text-primary-foreground/80 mb-8 max-w-xl mx-auto">Join researchers who are already using ResearchForge AI to discover gaps, write proposals, and publish faster.</p>
-            <Link to="/signup">
+            <Link to="/dashboard">
               <Button size="lg" className="bg-background text-foreground hover:bg-background/90 px-8">
-                Create Free Account <ArrowRight className="ml-2 w-4 h-4" />
+                Enter Dashboard <ArrowRight className="ml-2 w-4 h-4" />
               </Button>
             </Link>
           </div>

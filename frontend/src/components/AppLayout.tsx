@@ -1,13 +1,14 @@
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LayoutDashboard, BookOpen, TrendingUp, Search, FlaskConical, FileText, ShieldCheck, MessageSquare, Settings, ChevronLeft, ChevronRight, LogOut, Bell, Sun, Moon, Sparkles } from 'lucide-react';
+import { LayoutDashboard, BookOpen, TrendingUp, Search, FlaskConical, FileText, ShieldCheck, MessageSquare, Settings, ChevronLeft, ChevronRight, LogOut, Bell, Sun, Moon, Sparkles, Database, Network } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { getStoredUser, authApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 
 const navItems = [
   { icon: LayoutDashboard, label: 'Dashboard', to: '/dashboard' },
-  { icon: BookOpen, label: 'Literature Search', to: '/literature' },
+  { icon: Database, label: 'Document AI', to: '/documents' },
+  { icon: Network, label: 'Autonomous Crew', to: '/crew' },
   { icon: TrendingUp, label: 'Trend Analysis', to: '/trends' },
   { icon: Search, label: 'Gap Finder', to: '/gaps' },
   { icon: FlaskConical, label: 'Methodology', to: '/methodology' },
@@ -18,7 +19,8 @@ const navItems = [
 
 const pageTitles: Record<string, string> = {
   '/dashboard': 'Dashboard',
-  '/literature': 'Literature Search',
+  '/documents': 'Document AI (RAG)',
+  '/crew': 'Autonomous Crew',
   '/trends': 'Trend Analysis',
   '/gaps': 'Gap Finder',
   '/methodology': 'Methodology Designer',
