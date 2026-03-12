@@ -46,14 +46,18 @@ async def upload_document(file: UploadFile = File(...)):
         chunks = text_splitter.split_documents(documents)
         
         # 3. Store in VectorDB (ChromaDB)
+        # Using a collection name helps avoid the 'default_tenant' error
         vectorstore = Chroma.from_documents(
             documents=chunks,
             embedding=embeddings,
-            persist_directory=CHROMA_PERSIST_DIR
+            persist_directory=CHROMA_PERSIST_DIR,
+            collection_name="research_catalyst"
         )
         
         return {"message": f"Successfully indexed {len(chunks)} chunks from {file.filename}.", "status": "success"}
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Failed to process document: {str(e)}")
     finally:
         # Cleanup temp file
@@ -71,7 +75,8 @@ async def query_document(request: QueryRequest):
             
         vectorstore = Chroma(
             persist_directory=CHROMA_PERSIST_DIR,
-            embedding_function=embeddings
+            embedding_function=embeddings,
+            collection_name="research_catalyst"
         )
         
         # 2. Retrieve relevant chunks
